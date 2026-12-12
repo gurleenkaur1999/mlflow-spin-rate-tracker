@@ -14,6 +14,7 @@ import mlflow
 import mlflow.sklearn
 from sklearn.dummy import DummyRegressor
 from sklearn.metrics import r2_score
+from sklearn.ensemble import RandomForestRegressor
 
 
 # Pull the first two weeks of the 2023 season from Statcast
@@ -37,7 +38,7 @@ X = pd.get_dummies(
     dtype=float,
 )
 y = df['release_spin_rate']
-groups = df['pitcher']got 
+groups = df['pitcher']
 
 splitter = GroupShuffleSplit(n_splits=1, test_size=TEST_SIZE, random_state=RANDOM_STATE)
 train_idx, test_idx = next(splitter.split(X, y, groups=groups))
@@ -61,18 +62,23 @@ shared_params = {
     "end_date": END_DATE,
     "pitch_type": PITCH_TYPE,
 }
+rf_params = {"n_estimators": 100, "max_depth": None}
+rf_shallow_params = {"n_estimators": 100, "max_depth": 8}
 
 with mlflow.start_run():
     model = LinearRegression()
     model.fit(xtrain, ytrain)
-    preds = model.predict(xtest)
-    mae = mean_absolute_error(ytest, preds)
-    r2 = r2_score(ytest, preds)
+    pred_train = model.predict(xtrain)
+    pred_test = model.predict(xtest)
+    train_mae = mean_absolute_error(ytrain, pred_train)
+    test_mae = mean_absolute_error(ytest, pred_test)
+    r2 = r2_score(ytest, pred_test)
     # Log parameters, metric and model
     mlflow.log_params(shared_params)
     mlflow.log_param("model_type", "LinearRegression")
-    mlflow.log_metric("mae", mae)
-    mlflow.log_metric("r2", r2)
+    mlflow.log_metric("train_mae", train_mae)
+    mlflow.log_metric("test_mae", test_mae)
+    mlflow.log_metric("test_r2", r2)
     mlflow.sklearn.log_model(model, name="linear_model")
     mlflow.set_tag("role", "baseline_model")
 
@@ -80,15 +86,55 @@ with mlflow.start_run():
 with mlflow.start_run():
     model = DummyRegressor(strategy="mean")
     model.fit(xtrain, ytrain)
-    preds = model.predict(xtest)
-    mae = mean_absolute_error(ytest, preds)
-    r2 = r2_score(ytest, preds)
+    pred_train = model.predict(xtrain)
+    pred_test = model.predict(xtest)
+    train_mae = mean_absolute_error(ytrain, pred_train)
+    test_mae = mean_absolute_error(ytest, pred_test)
+    r2 = r2_score(ytest, pred_test)
     # Log parameters, metric and model
     mlflow.log_params(shared_params)
     mlflow.log_param("model_type", "DummyRegressor")
-    mlflow.log_metric("mae", mae)
-    mlflow.log_metric("r2", r2)
+    mlflow.log_metric("train_mae", train_mae)
+    mlflow.log_metric("test_mae", test_mae)
+    mlflow.log_metric("test_r2", r2)
     mlflow.sklearn.log_model(model, name="dummy_model")
     mlflow.set_tag("role", "no_skill_floor")
+
+with mlflow.start_run():
+    model = RandomForestRegressor(**rf_params, random_state=RANDOM_STATE)
+    model.fit(xtrain, ytrain)
+    pred_train = model.predict(xtrain)
+    pred_test = model.predict(xtest)
+    r2 = r2_score(ytest, pred_test)
+    train_mae = mean_absolute_error(ytrain, pred_train)
+    test_mae = mean_absolute_error(ytest, pred_test)
+    # Log parameters, metric and model
+    mlflow.log_params(shared_params)
+    mlflow.log_metric("train_mae", train_mae)
+    mlflow.log_metric("test_mae", test_mae)
+    mlflow.log_metric("test_r2", r2)
+    mlflow.log_param("model_type", "RandomForestRegressor")
+    mlflow.log_params(rf_params)
+    mlflow.sklearn.log_model(model, name="random_forest_model", skops_trusted_types=["sklearn.tree._tree.Tree"])
+    mlflow.set_tag("role", "candidate_model")
+
+with mlflow.start_run():
+    model = RandomForestRegressor(**rf_shallow_params, random_state=RANDOM_STATE)
+    model.fit(xtrain, ytrain)
+    pred_train = model.predict(xtrain)
+    pred_test = model.predict(xtest)
+    r2 = r2_score(ytest, pred_test)
+    train_mae = mean_absolute_error(ytrain, pred_train)
+    test_mae = mean_absolute_error(ytest, pred_test)
+    # Log parameters, metric and model
+    mlflow.log_params(shared_params)
+    mlflow.log_metric("train_mae", train_mae)
+    mlflow.log_metric("test_mae", test_mae)
+    mlflow.log_metric("test_r2", r2)
+    mlflow.log_param("model_type", "RandomForestRegressor")
+    mlflow.log_params(rf_shallow_params)
+    mlflow.sklearn.log_model(model, name="random_forest_depth8", skops_trusted_types=["sklearn.tree._tree.Tree"])
+    mlflow.set_tag("role", "candidate_model")
+
 
     
