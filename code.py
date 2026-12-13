@@ -45,6 +45,8 @@ train_idx, test_idx = next(splitter.split(X, y, groups=groups))
 xtrain, xtest = X.iloc[train_idx], X.iloc[test_idx]
 ytrain, ytest = y.iloc[train_idx], y.iloc[test_idx]
 
+xtrain_random, xtest_random, ytrain_random, ytest_random = train_test_split(X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE)
+
 
 # Baseline model, tracked in MLflow
 mlflow.set_experiment("spin_rate_model")
@@ -57,6 +59,19 @@ shared_params = {
     "target": "release_spin_rate",
     "n_train_samples": len(xtrain),
     "n_test_samples": len(xtest),
+    "n_features": len(X.columns),
+    "start_date": START_DATE,
+    "end_date": END_DATE,
+    "pitch_type": PITCH_TYPE,
+}
+shared_params_random = {
+    "split_method": "random",
+    "test_size": TEST_SIZE,
+    "random_state": RANDOM_STATE,
+    "features": list(X.columns),
+    "target": "release_spin_rate",
+    "n_train_samples": len(xtrain_random),
+    "n_test_samples": len(xtest_random),
     "n_features": len(X.columns),
     "start_date": START_DATE,
     "end_date": END_DATE,
@@ -135,6 +150,24 @@ with mlflow.start_run():
     mlflow.log_params(rf_shallow_params)
     mlflow.sklearn.log_model(model, name="random_forest_depth8", skops_trusted_types=["sklearn.tree._tree.Tree"])
     mlflow.set_tag("role", "candidate_model")
+
+with mlflow.start_run():
+    model = RandomForestRegressor(**rf_shallow_params, random_state=RANDOM_STATE)
+    model.fit(xtrain_random, ytrain_random)
+    pred_train = model.predict(xtrain_random)
+    pred_test = model.predict(xtest_random)
+    r2 = r2_score(ytest_random, pred_test)
+    train_mae = mean_absolute_error(ytrain_random, pred_train)
+    test_mae = mean_absolute_error(ytest_random, pred_test)
+    # Log parameters, metric and model
+    mlflow.log_params(shared_params_random)
+    mlflow.log_metric("train_mae", train_mae)
+    mlflow.log_metric("test_mae", test_mae)
+    mlflow.log_metric("test_r2", r2)
+    mlflow.log_param("model_type", "RandomForestRegressor")
+    mlflow.log_params(rf_shallow_params)
+    mlflow.sklearn.log_model(model, name="random_forest_depth8_random", skops_trusted_types=["sklearn.tree._tree.Tree"])
+    mlflow.set_tag("role", "leakage_test")
 
 
     
