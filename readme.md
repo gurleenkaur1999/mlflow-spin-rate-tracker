@@ -39,7 +39,32 @@ Data is MLB's property and is used here for non-commercial learning purposes onl
 
 **2. Train/test split grouped by pitcher.** Each pitcher has a personal spin "fingerprint". A random split would put the same pitcher in both train and test, which lets a model memorize pitchers (data leakage) and overstates how well it would do on a pitcher it has never seen. I used `GroupShuffleSplit` so that every pitcher appears in only one set.
 - For linear regression the difference was small: random split MAE 120.4 vs. group split MAE 119.3. A linear model has no pitcher ID and only four coefficients, so it can't memorize individuals. I kept the group split because it matches real use, and it will matter for more flexible models.
+- For Random Forest (`max_depth=8`) the leaky split did inflate the result: random split MAE 115.5 vs. group split MAE 118.2, which looks 2.3% better than it really is. RF can learn feature combinations that act like a pitcher's fingerprint, and linear regression can't. Reporting the random-split number would have overstated how the model does on new pitchers. (The two runs have different test sets, so part of the gap may be chance.)
 - Because whole pitchers are moved, the test set is 21.5% of pitches rather than exactly 20%.
+
+**3a. Model choice: linear regression over Random Forest.**
+
+| Model (group split) | train MAE | test MAE | Gap | test R² |
+|---|---|---|---|---|
+| DummyRegressor | 128.13 | 130.68 | 2.6 | −0.04 |
+| LinearRegression | 123.95 | 119.30 | −4.7 | 0.12 |
+| Random Forest, `max_depth=None` | 49.61 | 131.44 | **81.8** | −0.06 |
+| Random Forest, `max_depth=8` | 114.51 | **118.21** | 3.7 | 0.14 |
+
+- **Unlimited-depth Random Forest overfit badly.** Its train MAE was 50, but its test MAE was worse than the mean baseline. It memorized training pitchers. Limiting depth to 8 closed the gap from 82 to 3.7.
+- **The best Random Forest beat linear by only 1.1 rpm (0.9%)**, which is within the noise seen from changing the split. Linear is smaller and faster to score in real time, easy to explain to a coach, and needs no extra trust settings to load. Simpler wins ties.
+- **The models hit a ceiling.** A flexible model that captures non-linear patterns and interactions still explains only ~14% of spin variation. The limit is the information in the features, not the algorithm. So further improvement has to come from features, not more models.
+
+**2b. Feature choice: drop `pfx_z` (vertical movement).**
+
+`pfx_z` is the only feature that is *caused by* spin: backspin creates "rise". Sticky stuff raises spin **and** `pfx_z` together. A model that sees the extra rise learns that the extra spin is "expected", so the residual stays small and the suspicious pitch hides. Speed, extension and handedness come *before* spin and aren't affected by sticky stuff.
+
+| Linear regression | Features | test MAE | test R² |
+|---|---|---|---|
+| With `pfx_z` | 4 | 119.30 | 0.123 |
+| Without `pfx_z` | 3 | 120.92 | 0.104 |
+
+Removing it cost only 1.6 rpm (about the size of split noise). `pfx_z` supplied ~15% of what the model explains, and the other three features carry the rest. **For a detector, I use only information the cheating can't change**, so the final model drops `pfx_z`. The best predictor isn't always the best detector.
 
 **3. Two baselines.**
 - **No-skill floor:** `DummyRegressor` always predicts the training mean. It checks whether the features help at all.
@@ -69,8 +94,9 @@ All runs are in the `spin_rate_model` experiment.
 | Logged as | What |
 |---|---|
 | Params | model type, split method, test size, random seed, features, target, train/test rows, date range, pitch type |
-| Metrics | `mae`, `r2` |
-| Tags | `role` (`baseline_model`, `no_skill_floor`) |
+| Params (Random Forest) | `n_estimators`, `max_depth` |
+| Metrics | `train_mae`, `test_mae`, `test_r2` (named split first, matching MLflow autolog's `training_` style) |
+| Tags | `role` (`baseline_model`, `no_skill_floor`, `candidate_model`, `leakage_test`) |
 | Artifacts | the trained model (MLflow sklearn format) |
 
 ## How to run it
@@ -90,7 +116,8 @@ The first run downloads two weeks of Statcast data, which takes a few minutes.
 
 - [x] Batch data pull from the Statcast API
 - [x] Leakage-safe split, MLflow tracking, baselines
-- [ ] Model comparison: Random Forest, Gradient Boosting, cross-validation
+- [x] Model comparison: Random Forest depth (overfitting) and random vs. group split (leakage)
+- [x] Feature test: with vs. without `pfx_z` → final model is linear regression without `pfx_z`
 - [ ] MLflow Model Registry (`@champion` alias)
 - [ ] Sticky-stuff anomaly detector (residuals)
 - [ ] API resilience: retries, backoff, caching
