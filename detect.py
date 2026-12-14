@@ -43,4 +43,27 @@ df['z_score'] = df['residuals']/std
 
 df['flagged'] = df['z_score']>3
 
-print(df)
+print(std)
+
+print(df['flagged'].sum())
+
+print(df['flagged'].sum()/len(df)*100)
+
+
+print(df[df['flagged']][['player_name','release_spin_rate','predicted_spin_rate','residuals','z_score']])
+
+
+# Summarize per pitcher
+summary = df.groupby('pitcher').agg(
+    player_name  = ('player_name', 'first'),
+    n_pitches    = ('z_score', 'count'),
+    n_flagged    = ('flagged', 'sum'),
+    avg_residual = ('residuals', 'mean'),
+)
+
+summary['flag_rate'] = summary['n_flagged'] / summary['n_pitches']
+
+summary = summary[summary['n_pitches'] >= 25]
+
+top10 = summary.sort_values('avg_residual', ascending=False).head(10)
+print(top10)

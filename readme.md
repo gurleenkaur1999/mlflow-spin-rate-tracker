@@ -87,6 +87,38 @@ Test set: unseen pitchers (group split).
 
 For the sticky-stuff goal, this means "expected spin" is still rough (±119 rpm). The next steps test whether non-linear models, a different feature set or pitcher history can tighten it.
 
+## Sticky-stuff detector (`detect.py`)
+
+`detect.py` loads `spin_rate_model@champion` from the registry, scores all 19,459 fastballs and flags pitches that spin far more than expected.
+
+```
+residual = actual spin − predicted spin
+z        = residual ÷ std(residuals)        (std = 157.8 rpm)
+flagged  = z > 3                            (a residual above ~+475 rpm)
+```
+
+**Results**
+- **13 pitches flagged (0.07%).** A perfect bell curve would predict ~26. The residuals have a lighter upper tail than a normal distribution, so the 3-std rule is a guide, not a law.
+- Flags cluster on a few pitchers: Alexis Díaz (4) and Tanner Scott (3).
+
+**Per pitcher** (minimum 25 fastballs; ranked by average residual):
+
+| Pitcher | Pitches | Flagged | Avg residual (rpm) | Flag rate |
+|---|---|---|---|---|
+| Alexis Díaz | 46 | 4 | +392 | 8.7% |
+| Jason Adam | 29 | 1 | +338 | 3.4% |
+| Ryan Helsley | 61 | 0 | +328 | 0% |
+| Chris Stratton | 63 | 1 | +327 | 1.6% |
+| Tanner Scott | 34 | 3 | +322 | 8.8% |
+
+**Decisions and findings**
+- **Minimum sample size: 25 pitches.** With no minimum, a pitcher with a single pitch ranked first. A 50-pitch minimum removed most relievers, including the two most-flagged pitchers. 25 keeps relievers while dropping 1–4-pitch flukes.
+- **Rank by average residual, not flag count.** Pitch-level flags are rare, so several pitchers who are far above expected (e.g. Helsley, +328 on average) have zero flags.
+- **The detector mostly finds natural high spin, not cheating.** For the top pitchers, *every* pitch spun above expected. That is a steady pattern, consistent with naturally high-spin arms. Sticky stuff would show up as a sudden jump against the pitcher's own normal. The model has no pitcher identity, so it can't separate the two. (The data is from April 2023, two years after MLB's 2021 enforcement.)
+- **Next improvement:** compare each pitch with that pitcher's own baseline, so that only sudden jumps are flagged.
+
+These are statistical patterns, not evidence of rule-breaking by any individual.
+
 ## Experiment tracking (MLflow)
 
 All runs are in the `spin_rate_model` experiment.
@@ -118,8 +150,9 @@ The first run downloads two weeks of Statcast data, which takes a few minutes.
 - [x] Leakage-safe split, MLflow tracking, baselines
 - [x] Model comparison: Random Forest depth (overfitting) and random vs. group split (leakage)
 - [x] Feature test: with vs. without `pfx_z` → final model is linear regression without `pfx_z`
-- [ ] MLflow Model Registry (`@champion` alias)
-- [ ] Sticky-stuff anomaly detector (residuals)
+- [x] MLflow Model Registry (`spin_rate_model@champion`, loaded by name in `predict.py`)
+- [x] Sticky-stuff anomaly detector (residuals, z-scores, per-pitcher rates)
+- [ ] Detector v2: compare each pitch with the pitcher's own baseline
 - [ ] API resilience: retries, backoff, caching
 - [ ] JSON → tables (flatten, explode, normalize)
 - [ ] Delta Lake bronze / silver / gold with MERGE and time travel
