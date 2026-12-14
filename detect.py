@@ -7,7 +7,9 @@ import pybaseball
 import pandas as pd
 import mlflow
 import mlflow.sklearn
+from pybaseball import cache
 
+cache.enable()
 
 # Pull the first two weeks of the 2023 season from Statcast
 df = pybaseball.statcast(start_dt=START_DATE, end_dt=END_DATE)

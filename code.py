@@ -14,6 +14,9 @@ import mlflow.sklearn
 from sklearn.dummy import DummyRegressor
 from sklearn.metrics import r2_score
 from sklearn.ensemble import RandomForestRegressor
+from pybaseball import cache
+
+cache.enable()
 
 
 # Pull the first two weeks of the 2023 season from Statcast
