@@ -34,7 +34,7 @@ df= pd.get_dummies(
 
 
 model = mlflow.sklearn.load_model("models:/spin_rate_model@champion")
-
+    
 df['predicted_spin_rate']= model.predict(df[["release_speed", "release_extension","p_throws_R"]])
 
 df['residuals']=df['release_spin_rate']-df['predicted_spin_rate']
