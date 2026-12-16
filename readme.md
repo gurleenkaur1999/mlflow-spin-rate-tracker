@@ -6,6 +6,8 @@ It follows the architecture of the *Moneyball 2.0* chapter in Databricks' **Big 
 
 > Results are statistical patterns, not evidence of rule-breaking by any individual.
 
+![Streamlit dashboard: headline numbers and the top-10 ranking of unusual fastball spin](docs/dashboard.png)
+
 ---
 
 ## Architecture
