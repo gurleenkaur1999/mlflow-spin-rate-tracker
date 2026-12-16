@@ -35,3 +35,7 @@ dt.merge(source=merged,
            
 
 
+# The MERGE above is a demonstration (3 edited spins + 2 synthetic pitches).
+# Restore the clean silver data as a new version; the demo stays visible in the history (time travel).
+write_deltalake("data/silver_pitches", sl, mode="overwrite")
+print("Silver restored:", len(DeltaTable("data/silver_pitches").to_pandas()), "rows")

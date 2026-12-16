@@ -10,7 +10,7 @@ gold=load_gold()
 
 st.title("Spin Rate Monitor")
 
-st.caption(f"The data ranges from {min(gold['game_date'])} and {max(gold['game_date'])}.Statistical patterns, not evidence of rule-breaking.")
+st.caption(f"The data ranges from {min(gold['game_date'])} and {max(gold['game_date'])}. Statistical patterns, not evidence of rule-breaking.")
 
 col1,col2,col3=st.columns(3)
 

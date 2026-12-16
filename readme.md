@@ -91,18 +91,19 @@ spin ≈ 846.0 + 15.78 × speed − 9.49 × extension + 15.46 × right_handed
 ```
 Physical measurements explain only ~10–12% of spin variation. Spin depends mostly on pitcher-specific factors (grip, wrist and finger mechanics) that no feature captures.
 
-**Detector** (all 19,459 fastballs, residual std ≈ 158 rpm):
-- **13 pitches flagged** (z > 3, about 0.07%). Flags cluster on a few pitchers.
+**Detector** (all 19,459 fastballs scored by v2, residual std ≈ 158 rpm, so a flag means ~+472 rpm or more):
+- **8 pitches flagged** (z > 3, about 0.04%). Flags cluster on a few pitchers: Alexis Díaz (3) and Tanner Scott (2).
 - Top pitchers by average residual (minimum 25 pitches):
 
 | Pitcher | Pitches | Flagged | Avg residual (rpm) |
 |---|---|---|---|
-| Alexis Díaz | 46 | 4 | +392 |
-| Jason Adam | 29 | 1 | +338 |
-| Ryan Helsley | 61 | 0 | +328 |
-| Chris Stratton | 63 | 1 | +327 |
-| Tanner Scott | 34 | 3 | +322 |
+| Alexis Díaz | 46 | 3 | +384 |
+| Jason Adam | 29 | 0 | +332 |
+| Tanner Scott | 34 | 2 | +321 |
+| Chris Stratton | 63 | 0 | +321 |
+| Ryan Helsley | 61 | 0 | +305 |
 
+- With v1 (trained on 80% of the data), the same detector flagged 13 pitches; refitting on all data shifted the expected spin slightly, and the same pitchers stay on top.
 - The daily view shows these pitchers are high on **every** day: a steady pattern consistent with naturally high-spin arms. Sticky stuff would more likely show as a sudden jump against a pitcher's own normal, which this model (no pitcher identity) can't separate. **Next improvement:** compare each pitch with the pitcher's own baseline.
 
 ## MLflow
@@ -119,7 +120,7 @@ Physical measurements explain only ~10–12% of spin variation. Spin depends mos
 - **API client** (`fetch.py`): retries 429/5xx with exponential backoff, fails fast on other errors, never returns silently on failure.
 - **Caching:** `pybaseball` cache cuts a repeat 2-week pull from ~45 s to under a second.
 - **JSON → tables** (`transform.py`): flattens the MLB schedule JSON (`json_normalize` with `record_path`/`meta`), builds a games fact table and a teams dimension (role-playing: home and away), and validates joins with unique-key and row-count checks.
-- **Delta Lake:** overwrite (idempotent), time travel, schema enforcement (`schema_test.py` shows a bad write being rejected), schema evolution, and **MERGE** upserts on a composite key (`game_pk`, `at_bat_number`, `pitch_number`). `delta_silver.py` includes a MERGE demonstration that upserts 3 corrected pitches and 2 synthetic test rows.
+- **Delta Lake:** overwrite (idempotent), time travel, schema enforcement (`schema_test.py` shows a bad write being rejected), schema evolution, and **MERGE** upserts on a composite key (`game_pk`, `at_bat_number`, `pitch_number`). `delta_silver.py` includes a MERGE demonstration that upserts 3 corrected pitches and 2 synthetic test rows, then restores the clean data as a new version (the demo stays in the table history).
 
 ## How to run it
 
