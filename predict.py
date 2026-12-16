@@ -1,6 +1,5 @@
 import mlflow
 import pandas as pd
-
 model = mlflow.sklearn.load_model("models:/spin_rate_model@champion")
 
 pitches = pd.DataFrame({
