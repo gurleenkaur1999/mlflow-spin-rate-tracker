@@ -17,3 +17,8 @@ data/
 # OS / editor
 .DS_Store
 .ipynb_checkpoints/
+
+# Personal study notes (kept local)
+CONCEPTS.md
+QUIZ.md
+LEARNING_PLAN.md

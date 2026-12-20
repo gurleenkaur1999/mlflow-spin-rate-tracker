@@ -166,7 +166,3 @@ The first Statcast pull downloads two weeks of data and takes a few minutes; lat
 ## Tech stack
 
 Python · pandas · scikit-learn · MLflow · Delta Lake (`deltalake`) · Streamlit · pybaseball · requests
-
-## Learning notes
-
-[CONCEPTS.md](CONCEPTS.md) explains every concept used here in plain language, and [LEARNING_PLAN.md](LEARNING_PLAN.md) tracks the steps.
